@@ -9,7 +9,7 @@ the roll after the bet is placed.
 | `contract/` | Escrow, house commit, both reveals, roll, 5x payout, 24h refund, events, TTL bumps, 13 tests |
 | `backend/` | Read-only Express API over Soroban RPC: health, house state, a game by id, stats, history |
 | `frontend/` | Real Freighter connect, `place_bet` and `reveal_player` calls, polling, refund button |
-| `scripts/house.mjs` | House bot that rotates its commitment and reveals games waiting on the house |
+| `backend/scripts/house.mjs` | House bot that rotates its commitment and reveals games waiting on the house |
 
 The roll is only decided once the house reveals, so a player cannot see the outcome before committing.
 The contract is unaudited testnet software; see [Security](#security).
@@ -47,7 +47,8 @@ every run and never reuses a revealed secret.
 contract/    Soroban contract (src/lib.rs, src/test.rs)
 backend/     Express API (src/app.js, src/services/contract.js, src/__tests__)
 frontend/    Vite app (src/App.jsx, src/lib/contract.js, src/components/WalletButton.jsx)
-scripts/     deploy-testnet.mjs, house.mjs, testnet history helpers
+scripts/     deploy-testnet.mjs and testnet history helpers
+backend/scripts/  house.mjs, the bot that settles games
 ```
 
 ## Quick start

@@ -21,7 +21,7 @@ In scope:
   game ids or limits the API accepts.
 - `frontend/`: transaction tampering, wallet address spoofing, exposing the player secret before the
   house reveals.
-- `scripts/house.mjs`: secret reuse, which would let a player predict the next roll.
+- `backend/scripts/house.mjs`: secret reuse, which would let a player predict the next roll.
 
 Out of scope:
 

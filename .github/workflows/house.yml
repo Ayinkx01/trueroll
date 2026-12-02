@@ -30,7 +30,7 @@ jobs:
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
       - name: Reveal ready games
-        run: node ../scripts/house.mjs
+        run: node scripts/house.mjs
         env:
           CONTRACT_ID: ${{ vars.CONTRACT_ID }}
           HOUSE_SECRET: ${{ secrets.HOUSE_SECRET }}

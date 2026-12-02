@@ -10,7 +10,7 @@
   covered by Jest and Supertest.
 - Real Freighter flow in the front end: place a bet, reveal the player secret, poll for settlement and
   claim a refund when the house does not answer.
-- House bot (`scripts/house.mjs`) that rotates the house commitment and reveals games waiting on it,
+- House bot (`backend/scripts/house.mjs`) that rotates the house commitment and reveals games waiting on it,
   scheduled from GitHub Actions.
 - Node-only testnet deploy script that uploads the wasm, funds the bankroll and writes the front-end
   environment.

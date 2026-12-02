@@ -150,7 +150,8 @@ fn reveal_flow_pays_nothing_on_a_losing_guess() {
     client.reveal_house(&house, &id, &house_secret);
     let contract_after = TokenClient::new(&env, &client.get_token()).balance(&contract_id);
 
-    assert_eq!(contract_after - contract_before, bet);
+    // The bet was escrowed by place_bet, so a loss leaves the bankroll untouched.
+    assert_eq!(contract_after, contract_before);
     assert_eq!(client.get_game(&id).unwrap().payout, 0);
 }
 
