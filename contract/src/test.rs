@@ -223,3 +223,16 @@ fn a_settled_game_cannot_be_refunded() {
     env.ledger().set_timestamp(1_000 + REFUND_DELAY_SECS + 1);
     assert!(client.try_refund(&player, &id).is_err());
 }
+#[test]
+#[should_panic]
+fn place_bet_rejects_a_bet_above_the_maximum() {
+    let env = Env::default();
+    let (client, _c, house, player) = deploy(&env);
+    client.house_commit(&house, &hash(&env, &secret(&env, 31u8)));
+    client.place_bet(
+        &player,
+        &(MAX_BET + 1),
+        &3,
+        &hash(&env, &secret(&env, 32u8)),
+    );
+}

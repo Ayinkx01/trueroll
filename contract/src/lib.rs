@@ -8,6 +8,8 @@ use soroban_sdk::{
 
 /// Minimum bet, in stroops. 0.1 XLM.
 pub const MIN_BET: i128 = 1_000_000;
+/// Maximum bet, in stroops. 1,000 XLM, so one wager cannot drain the bankroll.
+pub const MAX_BET: i128 = 10_000_000_000;
 /// A correct guess pays this multiple of the bet.
 pub const PAYOUT_MULTIPLIER: i128 = 5;
 /// A player may reclaim an unsettled bet after this long.
@@ -31,6 +33,7 @@ pub enum DiceError {
     NotPlayer = 10,
     NotExpired = 11,
     Overflow = 12,
+    BetTooLarge = 13,
 }
 
 #[contracttype]
@@ -119,6 +122,7 @@ pub struct TrueRoll;
 impl TrueRoll {
     /// Bind the contract to a house address and the token used for bets.
     pub fn initialize(env: Env, house: Address, token: Address) -> Result<(), DiceError> {
+        house.require_auth();
         if env.storage().instance().has(&DataKey::House) {
             return Err(DiceError::AlreadyInitialized);
         }
@@ -158,6 +162,9 @@ impl TrueRoll {
         }
         if bet_amount < MIN_BET {
             return Err(DiceError::InsufficientBet);
+        }
+        if bet_amount > MAX_BET {
+            return Err(DiceError::BetTooLarge);
         }
 
         let house_commit: BytesN<32> = env
@@ -352,6 +359,10 @@ impl TrueRoll {
 
     pub fn payout_multiplier(_env: Env) -> i128 {
         PAYOUT_MULTIPLIER
+    }
+
+    pub fn max_bet(_env: Env) -> i128 {
+        MAX_BET
     }
 }
 

@@ -47,7 +47,7 @@ every run and never reuses a revealed secret.
 contract/    Soroban contract (src/lib.rs, src/test.rs)
 backend/     Express API (src/app.js, src/services/contract.js, src/__tests__)
 frontend/    Vite app (src/App.jsx, src/lib/contract.js, src/components/WalletButton.jsx)
-scripts/     deploy-testnet.mjs and testnet history helpers
+scripts/     deploy-testnet.mjs
 backend/scripts/  house.mjs, the bot that settles games
 ```
 
@@ -96,11 +96,12 @@ and `STELLAR_RPC_URL` repository variables.
 | `get_game_count` / `get_house` / `get_token` | - | `u64` / `Address` / `Address` |
 | `get_house_commit` | - | `Option<BytesN<32>>` |
 | `payout_multiplier` | - | `i128` (5) |
+| `max_bet` | - | `i128` (1,000 XLM) |
 
 `Game` carries the id, player, bet, guess, both commitments, status, roll, payout and timestamp.
 Status is one of `WaitingForPlayerReveal`, `WaitingForHouseReveal`, `Settled` or `Refunded`.
 
-Amounts are in stroops (1 XLM = 10,000,000 stroops) and the minimum bet is 0.1 XLM.
+Amounts are in stroops (1 XLM = 10,000,000 stroops). Bets are between 0.1 and 1,000 XLM.
 
 ## Checks
 

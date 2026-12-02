@@ -119,6 +119,10 @@ const App = () => {
 
   const handleRoll = async () => {
     if (!guess || !address || isRolling) return;
+    if (!(betAmount >= 0.1 && betAmount <= 1000)) {
+      setError("Bets must be between 0.1 and 1,000 XLM.");
+      return;
+    }
     setError("");
     setPhase("placing");
     setGame(null);

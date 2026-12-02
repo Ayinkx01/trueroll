@@ -118,7 +118,7 @@ async function main() {
   const nativeSac = Asset.native().contractId(Networks.TESTNET);
   const contract = new Contract(contractId);
   await submit(
-    source,
+    house,
     contract.call(
       "initialize",
       Address.fromString(house.publicKey()).toScVal(),
