@@ -10,7 +10,7 @@ git clone https://github.com/Stellar-Soroban/trueroll.git
 cd trueroll
 ```
 
-You need Node.js 20+, npm and Rust with the `wasm32-unknown-unknown` target.
+You need Node.js 20+, npm and Rust with the `wasm32v1-none` target (Rust 1.84+).
 
 ## Running the checks
 
@@ -20,9 +20,9 @@ Run the checks for the part you touched; CI runs all of them.
 # contract
 cd contract
 cargo fmt --all -- --check
-cargo clippy --all-targets -- -D warnings
+cargo clippy --all-targets --all-features -- -D warnings
 cargo test
-cargo build --target wasm32-unknown-unknown --release
+cargo build --target wasm32v1-none --release
 
 # backend
 cd backend

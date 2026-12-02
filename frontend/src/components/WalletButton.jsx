@@ -1,39 +1,87 @@
-import React, { useState } from 'react';
-import { Wallet, CheckCircle2 } from 'lucide-react';
-import { motion } from 'framer-motion';
+import React, { useEffect, useState } from "react";
+import { Wallet, CheckCircle2, AlertTriangle } from "lucide-react";
+import { motion } from "framer-motion";
+import {
+  getPublicKey,
+  isConnected,
+  requestAccess,
+} from "@stellar/freighter-api";
 
-const WalletButton = ({ onConnect }) => {
-  const [address, setAddress] = useState(null);
+const shorten = (address) =>
+  address ? `${address.slice(0, 4)}…${address.slice(-4)}` : "";
+
+const WalletButton = ({ address, onConnect }) => {
+  const [hasFreighter, setHasFreighter] = useState(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    isConnected()
+      .then((connected) => active && setHasFreighter(Boolean(connected)))
+      .catch(() => active && setHasFreighter(false));
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const connectWallet = async () => {
-    const dummyAddress = "GDFX...3Y7Z"; 
-    setAddress(dummyAddress);
-    onConnect(dummyAddress);
+    setError("");
+    try {
+      const access = await requestAccess();
+      const key =
+        typeof access === "string" ? access : await getPublicKey();
+      if (!key) throw new Error("Freighter did not return an address.");
+      onConnect(key);
+    } catch (e) {
+      setError(e?.message || "Could not connect to Freighter.");
+    }
   };
 
+  if (hasFreighter === false) {
+    return (
+      <a
+        href="https://www.freighter.app/"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="px-6 py-4 rounded-2xl font-black text-xs uppercase tracking-widest bg-amber-400/10 text-amber-300 border border-amber-400/20 flex items-center gap-3"
+      >
+        <AlertTriangle className="w-5 h-5" />
+        Install Freighter
+      </a>
+    );
+  }
+
   return (
-    <motion.button 
-      whileHover={{ scale: 1.05 }}
-      whileTap={{ scale: 0.95 }}
-      onClick={connectWallet}
-      className={`px-6 py-4 rounded-2xl font-black text-xs uppercase tracking-widest transition-all flex items-center gap-3 ${
-        address 
-          ? 'bg-secondary text-black shadow-lg shadow-secondary/20' 
-          : 'bg-white/5 text-white border border-white/10 hover:bg-white/10 hover:border-white/20'
-      }`}
-    >
-      {address ? (
-        <>
-          <CheckCircle2 className="w-5 h-5" />
-          <span className="font-mono">{address}</span>
-        </>
-      ) : (
-        <>
-          <Wallet className="w-5 h-5" />
-          Connect Wallet
-        </>
+    <div className="flex flex-col items-end gap-2">
+      <motion.button
+        whileHover={{ scale: 1.05 }}
+        whileTap={{ scale: 0.95 }}
+        type="button"
+        onClick={connectWallet}
+        className={`px-6 py-4 rounded-2xl font-black text-xs uppercase tracking-widest transition-all flex items-center gap-3 ${
+          address
+            ? "bg-secondary text-black shadow-lg shadow-secondary/20"
+            : "bg-white/5 text-white border border-white/10 hover:bg-white/10 hover:border-white/20"
+        }`}
+      >
+        {address ? (
+          <>
+            <CheckCircle2 className="w-5 h-5" />
+            <span className="font-mono">{shorten(address)}</span>
+          </>
+        ) : (
+          <>
+            <Wallet className="w-5 h-5" />
+            Connect Freighter
+          </>
+        )}
+      </motion.button>
+      {error && (
+        <p role="alert" className="text-[10px] font-bold text-rose-400 max-w-[220px] text-right">
+          {error}
+        </p>
       )}
-    </motion.button>
+    </div>
   );
 };
 

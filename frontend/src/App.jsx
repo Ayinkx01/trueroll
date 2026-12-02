@@ -1,61 +1,200 @@
-import React, { useState, useEffect } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  Wallet,
   Dices,
   History,
   TrendingUp,
   ShieldCheck,
-  Zap,
-  Trophy,
   ArrowRight,
   Activity,
-  Coins,
+  AlertTriangle,
+  ExternalLink,
 } from "lucide-react";
+import { signTransaction } from "@stellar/freighter-api";
 import WalletButton from "./components/WalletButton";
+import {
+  CONTRACT_ID,
+  commitHash,
+  fromStroops,
+  getGame,
+  getHouseCommit,
+  placeBet,
+  randomSecret,
+  refund,
+  revealPlayer,
+  toHex,
+  toStroops,
+} from "./lib/contract";
+
+const HISTORY_KEY = "trueroll:games";
+const SECRET_PREFIX = "trueroll:secret:";
+const EXPLORER = "https://stellar.expert/explorer/testnet/contract/";
+
+const readHistory = () => {
+  try {
+    return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+  } catch {
+    return [];
+  }
+};
+
+const saveSecret = (gameId, secret) => {
+  localStorage.setItem(SECRET_PREFIX + gameId, toHex(secret));
+};
+
+const shortAddress = (address) =>
+  address ? `${address.slice(0, 4)}…${address.slice(-4)}` : "";
 
 const App = () => {
   const [address, setAddress] = useState(null);
   const [betAmount, setBetAmount] = useState(25);
   const [guess, setGuess] = useState(null);
-  const [isRolling, setIsRolling] = useState(false);
-  const [result, setResult] = useState(null);
-  const [history, setHistory] = useState([]);
-  const [stats, setStats] = useState({ wagered: 0, profit: 0, wins: 0 });
+  const [phase, setPhase] = useState("idle");
+  const [error, setError] = useState("");
+  const [game, setGame] = useState(null);
+  const [houseCommit, setHouseCommit] = useState(null);
+  const [games, setGames] = useState([]);
+  const [settled, setSettled] = useState([]);
+  const pollRef = useRef(null);
 
-  const handleRoll = () => {
-    if (!guess || !address || isRolling) return;
-    setIsRolling(true);
-    setResult(null);
+  const isRolling = phase === "placing" || phase === "revealing";
 
-    setTimeout(() => {
-      const roll = Math.floor(Math.random() * 6) + 1;
-      const won = roll === guess;
-      const payout = won ? betAmount * 5 : 0;
-      const net = won ? payout - betAmount : -betAmount;
+  const refreshGame = useCallback(async (gameId) => {
+    const next = await getGame(gameId);
+    setGame(next);
+    return next;
+  }, []);
 
-      const gameResult = {
-        id: Date.now(),
-        roll,
-        guess,
-        won,
-        payout,
-        time: new Date().toLocaleTimeString([], {
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
+  useEffect(() => {
+    getHouseCommit()
+      .then(setHouseCommit)
+      .catch(() => setHouseCommit(null));
+  }, []);
+
+  // Load every game this browser played and resolve its on-chain status.
+  useEffect(() => {
+    let active = true;
+    const ids = readHistory();
+    if (ids.length === 0) {
+      setSettled([]);
+      return () => {
+        active = false;
       };
+    }
+    Promise.all(
+      ids.map((id) =>
+        getGame(id).catch(() => null),
+      ),
+    )
+      .then((loaded) => {
+        if (active) setSettled(loaded.filter(Boolean));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
-      setResult(gameResult);
-      setHistory((prev) => [gameResult, ...prev].slice(0, 5));
-      setStats((prev) => ({
-        wagered: prev.wagered + betAmount,
-        profit: prev.profit + net,
-        wins: prev.wins + (won ? 1 : 0),
-      }));
-      setIsRolling(false);
-    }, 2000);
+  // Poll the contract while the house reveal is outstanding.
+  useEffect(() => {
+    if (phase !== "waiting" || !game) return undefined;
+    pollRef.current = setInterval(async () => {
+      try {
+        const next = await refreshGame(game.id);
+        if (next?.status === "Settled" || next?.status === "Refunded") {
+          clearInterval(pollRef.current);
+          setPhase("idle");
+          setSettled((prev) => {
+            const others = prev.filter((item) => item.id !== next.id);
+            return [next, ...others].slice(0, 5);
+          });
+        }
+      } catch {
+        /* keep polling */
+      }
+    }, 5000);
+
+    return () => clearInterval(pollRef.current);
+  }, [phase, game, refreshGame]);
+
+  const handleRoll = async () => {
+    if (!guess || !address || isRolling) return;
+    setError("");
+    setPhase("placing");
+    setGame(null);
+
+    try {
+      const secret = randomSecret();
+      const commit = await commitHash(secret);
+      const gameId = await placeBet({
+        address,
+        amountStroops: toStroops(betAmount),
+        guess,
+        commit,
+        signTransaction,
+      });
+      if (!gameId) throw new Error("The contract did not return a game id.");
+
+      saveSecret(gameId, secret);
+      localStorage.setItem(
+        HISTORY_KEY,
+        JSON.stringify([gameId, ...readHistory()].slice(0, 5)),
+      );
+
+      setPhase("revealing");
+      await revealPlayer({ address, gameId, secret, signTransaction });
+      const next = await refreshGame(gameId);
+      setGame(next);
+      setPhase(
+        next?.status === "Settled" || next?.status === "Refunded"
+          ? "idle"
+          : "waiting",
+      );
+    } catch (e) {
+      setPhase("idle");
+      setError(e?.message || "The transaction was rejected.");
+    }
   };
+
+  const handleRefund = async () => {
+    if (!game || !address) return;
+    setError("");
+    try {
+      await refund({ address, gameId: game.id, signTransaction });
+      const next = await refreshGame(game.id);
+      setSettled((prev) => [next, ...prev.filter((item) => item.id !== next.id)].slice(0, 5));
+      setPhase("idle");
+    } catch (e) {
+      setError(e?.message || "The refund was rejected.");
+    }
+  };
+
+  const result =
+    game && (game.status === "Settled" || game.status === "Refunded")
+      ? {
+          id: game.id,
+          roll: game.roll,
+          guess: game.playerGuess,
+          won: game.payout > 0,
+          payout: fromStroops(game.payout),
+        }
+      : null;
+
+  const stats = settled.reduce(
+    (total, item) => {
+      const wagered = fromStroops(item.betAmount);
+      const won = item.payout > 0;
+      return {
+        wagered: total.wagered + wagered,
+        profit: total.profit + (won ? fromStroops(item.payout) - wagered : -wagered),
+        wins: total.wins + (won ? 1 : 0),
+      };
+    },
+    { wagered: 0, profit: 0, wins: 0 },
+  );
+
+  const waitingForHouse = game?.status === "WaitingForHouseReveal";
+  const canPlay = Boolean(address && guess && houseCommit && !isRolling);
 
   return (
     <div className="min-h-screen relative overflow-hidden bg-canvas text-white font-sans selection:bg-primary/30">
@@ -78,7 +217,7 @@ const App = () => {
               TRUEROLL
             </h1>
             <span className="text-[10px] text-secondary font-black uppercase tracking-[0.3em]">
-              Soroban Mainnet
+              Stellar Testnet
             </span>
           </div>
         </motion.div>
@@ -88,13 +227,19 @@ const App = () => {
           animate={{ opacity: 1, x: 0 }}
           className="flex items-center gap-6"
         >
-          <div className="hidden md:flex items-center gap-3 px-4 py-2 bg-white/5 rounded-full border border-white/5">
-            <Activity className="w-4 h-4 text-secondary animate-pulse" />
+          <a
+            href={`${EXPLORER}${CONTRACT_ID}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hidden md:flex items-center gap-3 px-4 py-2 bg-white/5 rounded-full border border-white/5 hover:border-white/20 transition-colors"
+          >
+            <Activity className="w-4 h-4 text-secondary" />
             <span className="text-[10px] font-black text-secondary uppercase tracking-widest">
-              Live Network
+              {CONTRACT_ID ? shortAddress(CONTRACT_ID) : "No contract configured"}
             </span>
-          </div>
-          <WalletButton onConnect={setAddress} />
+            <ExternalLink className="w-3 h-3 text-muted" />
+          </a>
+          <WalletButton address={address} onConnect={setAddress} />
         </motion.div>
       </nav>
 
@@ -113,7 +258,7 @@ const App = () => {
                   Predict & Roll
                 </h2>
                 <p className="text-muted text-base md:text-lg font-medium">
-                  Choose your number for a 5x instant payout
+                  Commit a secret, then the house reveals its own
                 </p>
                 {!guess && (
                   <p className="text-secondary text-sm font-medium mt-2 animate-pulse">
@@ -122,7 +267,10 @@ const App = () => {
                 )}
               </div>
               <div className="hidden md:flex gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-white/5 flex items-center justify-center border border-white/10 hover:border-white/20 transition-all cursor-help group">
+                <div
+                  className="w-12 h-12 rounded-2xl bg-white/5 flex items-center justify-center border border-white/10 hover:border-white/20 transition-all cursor-help group"
+                  title="Roll = (sha256(player secret) XOR sha256(house secret)) % 6 + 1. Both secrets are committed before the roll."
+                >
                   <ShieldCheck className="w-6 h-6 text-secondary group-hover:scale-110 transition-transform" />
                 </div>
               </div>
@@ -154,18 +302,35 @@ const App = () => {
                     }`}
                   >
                     <span className="text-5xl md:text-7xl font-black">
-                      {result.roll}
+                      {result.roll || "–"}
                     </span>
                     <span
                       className={`text-[10px] font-black uppercase tracking-[0.2em] mt-1 ${
                         result.won ? "text-green-600" : "text-red-500"
                       }`}
                     >
-                      {result.won ? "Winner!" : "Try Again"}
+                      {game.status === "Refunded"
+                        ? "Refunded"
+                        : result.won
+                          ? "Winner!"
+                          : "Try Again"}
+                    </span>
+                  </motion.div>
+                ) : waitingForHouse ? (
+                  <motion.div
+                    key="waiting"
+                    animate={{ opacity: [0.4, 1, 0.4] }}
+                    transition={{ repeat: Infinity, duration: 2 }}
+                    className="w-32 h-32 md:w-40 md:h-40 rounded-[32px] border-2 border-dashed border-secondary/40 flex flex-col items-center justify-center gap-2 bg-secondary/5"
+                  >
+                    <Dices className="w-12 h-12 text-secondary" />
+                    <span className="text-[9px] font-black uppercase tracking-widest text-secondary">
+                      House reveal
                     </span>
                   </motion.div>
                 ) : (
                   <motion.div
+                    key="idle"
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     className="w-32 h-32 md:w-40 md:h-40 rounded-[32px] border-2 border-white/10 flex items-center justify-center bg-white/3"
@@ -181,6 +346,7 @@ const App = () => {
               {[1, 2, 3, 4, 5, 6].map((num) => (
                 <button
                   key={num}
+                  type="button"
                   onClick={() => setGuess(num)}
                   disabled={isRolling}
                   className={`dice-option ${guess === num ? "selected" : ""} focus-visible`}
@@ -222,6 +388,7 @@ const App = () => {
                       {[10, 25, 50, 100].map((v) => (
                         <button
                           key={v}
+                          type="button"
                           onClick={() => setBetAmount(v)}
                           className={`px-3 py-1.5 rounded-lg text-[10px] font-black border transition-all focus-visible ${
                             betAmount === v
@@ -252,36 +419,78 @@ const App = () => {
               </div>
 
               <button
+                type="button"
                 onClick={handleRoll}
-                disabled={isRolling || !address || !guess}
-                className="cta-button w-full focus-visible text-base md:text-lg"
+                disabled={!canPlay}
+                className="cta-button w-full focus-visible text-base md:text-lg disabled:opacity-50"
               >
-                {isRolling ? (
+                {phase === "placing" ? (
                   <>
                     <div className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin" />
-                    TRANSACTION IN PROGRESS...
+                    ESCROWING YOUR BET...
+                  </>
+                ) : phase === "revealing" ? (
+                  <>
+                    <div className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin" />
+                    REVEALING YOUR SECRET...
+                  </>
+                ) : waitingForHouse ? (
+                  <>
+                    <div className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin" />
+                    WAITING FOR HOUSE REVEAL
                   </>
                 ) : address ? (
                   guess ? (
-                    `ROLL FOR ${betAmount * 5} XLM`
+                    houseCommit ? (
+                      `ROLL FOR ${betAmount * 5} XLM`
+                    ) : (
+                      "HOUSE IS NOT COMMITTED YET"
+                    )
                   ) : (
                     "SELECT A NUMBER FIRST"
                   )
                 ) : (
                   "CONNECT WALLET TO PLAY"
                 )}
-                {!isRolling && address && guess && (
+                {!isRolling && canPlay && (
                   <ArrowRight className="w-5 h-5" />
                 )}
               </button>
 
-              {address && guess && (
+              {error && (
+                <p
+                  role="alert"
+                  className="text-center text-xs font-bold text-rose-400"
+                >
+                  {error}
+                </p>
+              )}
+
+              {waitingForHouse && (
+                <div className="text-center space-y-2">
+                  <p className="text-[10px] text-muted font-medium">
+                    Your secret is on chain and the house secret was committed
+                    before you bet. The house bot settles games on a schedule;
+                    you can reclaim the bet after 24 hours.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleRefund}
+                    className="text-[10px] font-black uppercase tracking-widest text-secondary hover:underline"
+                  >
+                    Claim refund (after 24h)
+                  </button>
+                </div>
+              )}
+
+              {address && guess && !waitingForHouse && (
                 <motion.div
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   className="text-center text-[10px] text-muted font-medium"
                 >
-                  Provably fair • Smart contract secured • Instant payout
+                  Commit-reveal on Soroban • Escrow held by the contract •
+                  Payout 5x
                 </motion.div>
               )}
             </div>
@@ -306,10 +515,15 @@ const App = () => {
                 className={`text-5xl font-black tracking-tighter ${stats.profit >= 0 ? "text-white" : "text-rose-500"}`}
               >
                 {stats.profit >= 0 ? "+" : ""}
-                {stats.profit}
+                {stats.profit.toFixed(2)}
               </span>
               <span className="text-sm font-bold text-muted">XLM</span>
             </div>
+            <p className="text-[10px] text-muted font-medium mt-2">
+              {stats.wins} win{stats.wins === 1 ? "" : "s"} from{" "}
+              {settled.length} settled game{settled.length === 1 ? "" : "s"} in
+              this browser
+            </p>
           </motion.div>
 
           {/* History Feed */}
@@ -329,14 +543,14 @@ const App = () => {
               <div className="flex items-center gap-2">
                 <div className="w-1.5 h-1.5 rounded-full bg-secondary animate-pulse" />
                 <span className="text-[10px] font-black text-muted uppercase tracking-widest">
-                  Active
+                  On chain
                 </span>
               </div>
             </div>
 
             <div className="space-y-4">
               <AnimatePresence initial={false}>
-                {history.length === 0 ? (
+                {settled.length === 0 ? (
                   <div className="text-center py-20 opacity-10">
                     <History className="w-16 h-16 mx-auto mb-4" />
                     <p className="text-sm font-black tracking-widest">
@@ -344,43 +558,56 @@ const App = () => {
                     </p>
                   </div>
                 ) : (
-                  history.map((item) => (
-                    <motion.div
-                      key={item.id}
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: "auto" }}
-                      className="flex items-center justify-between p-5 rounded-2xl bg-white/2 border border-white/5 hover:bg-white/5 transition-all"
-                    >
-                      <div className="flex items-center gap-4">
-                        <div
-                          className={`w-12 h-12 rounded-xl flex items-center justify-center text-xl font-black ${item.won ? "bg-white text-black" : "bg-white/5 text-muted"}`}
-                        >
-                          {item.roll}
+                  settled.map((item) => {
+                    const wagered = fromStroops(item.betAmount);
+                    const won = item.payout > 0;
+                    return (
+                      <motion.div
+                        key={item.id}
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: "auto" }}
+                        className="flex items-center justify-between p-5 rounded-2xl bg-white/2 border border-white/5 hover:bg-white/5 transition-all"
+                      >
+                        <div className="flex items-center gap-4">
+                          <div
+                            className={`w-12 h-12 rounded-xl flex items-center justify-center text-xl font-black ${won ? "bg-white text-black" : "bg-white/5 text-muted"}`}
+                          >
+                            {item.roll || "–"}
+                          </div>
+                          <div>
+                            <p className="text-[10px] font-black text-muted uppercase tracking-widest">
+                              GUESS {item.playerGuess} • #{item.id}
+                            </p>
+                            <p className="text-[10px] font-bold opacity-30 font-mono">
+                              {shortAddress(item.player)} · {item.status}
+                            </p>
+                          </div>
                         </div>
-                        <div>
-                          <p className="text-[10px] font-black text-muted uppercase tracking-widest">
-                            GUESS {item.guess}
-                          </p>
-                          <p className="text-[10px] font-bold opacity-30">
-                            {item.time}
+                        <div className="text-right">
+                          <p
+                            className={`text-sm font-black ${won ? "text-secondary" : "text-muted"}`}
+                          >
+                            {won
+                              ? `+${fromStroops(item.payout)} XLM`
+                              : item.status === "Refunded"
+                                ? "refunded"
+                                : `-${wagered} XLM`}
                           </p>
                         </div>
-                      </div>
-                      <div className="text-right">
-                        <p
-                          className={`text-sm font-black ${item.won ? "text-secondary" : "text-muted"}`}
-                        >
-                          {item.won
-                            ? `+${item.payout} XLM`
-                            : `-${betAmount} XLM`}
-                        </p>
-                      </div>
-                    </motion.div>
-                  ))
+                      </motion.div>
+                    );
+                  })
                 )}
               </AnimatePresence>
             </div>
           </motion.div>
+
+          {!houseCommit && (
+            <p className="flex items-start gap-2 text-[10px] font-bold text-amber-300">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              The house has not committed a secret yet, so betting is paused.
+            </p>
+          )}
         </div>
       </main>
 
@@ -391,7 +618,7 @@ const App = () => {
           <span>Open Protocol</span>
         </div>
         <p className="text-[10px] font-black uppercase tracking-[0.2em]">
-          TRUEROLL LABS © 2026
+          TRUEROLL © 2026
         </p>
       </footer>
     </div>

@@ -17,23 +17,27 @@ In scope:
 
 - `contract/src/lib.rs`: wrong payouts, ability to bypass the commit-reveal check, ability to drain
   escrow, arithmetic overflow.
-- `backend/`: leaking `HOUSE_SECRET_KEY`, trusting client-supplied bet results, SQL injection.
-- `frontend/`: transaction tampering, wallet address spoofing.
+- `backend/`: leaking `HOUSE_SECRET`, trusting client-supplied bet results, injection through the
+  game ids or limits the API accepts.
+- `frontend/`: transaction tampering, wallet address spoofing, exposing the player secret before the
+  house reveals.
+- `scripts/house.mjs`: secret reuse, which would let a player predict the next roll.
 
 Out of scope:
 
-- The fact that the game is unfinished: the missing commit, reveal and payout steps are tracked as
-  issues, not vulnerabilities.
-- Anything that requires the testnet RPC or Horizon to be dishonest.
-- Denial of service against a locally run server.
+- Anything that requires the testnet RPC to be dishonest.
+- Denial of service against a locally run server, or a house reveal that is late because the scheduled
+  job was delayed.
+- Losing testnet XLM.
 
 ## What is already known to be unsafe
 
-- The contract does not transfer the stake yet, so there is no escrow to protect.
-- The backend contract service returns mock data.
-- The frontend simulates the roll locally.
 - No audit has been performed. Assume the whole repository is untrusted code until the issues
   labelled `security` are closed.
+- The house is a single key held by a scheduled GitHub Action; if that key leaks, the holder can
+  reveal secrets early and skew rolls.
+- Payouts are limited by the XLM balance held by the contract. A large enough win would fail rather
+  than overdraw.
 
 ## Supported versions
 

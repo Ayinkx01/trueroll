@@ -1,0 +1,37 @@
+name: House bot
+
+on:
+  schedule:
+    # Every five minutes; GitHub may delay scheduled runs under load.
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: house-bot
+  cancel-in-progress: false
+
+jobs:
+  reveal:
+    name: Reveal house secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - name: Reveal ready games
+        run: node ../scripts/house.mjs
+        env:
+          CONTRACT_ID: ${{ vars.CONTRACT_ID }}
+          HOUSE_SECRET: ${{ secrets.HOUSE_SECRET }}
+          STELLAR_RPC_URL: ${{ vars.STELLAR_RPC_URL }}
