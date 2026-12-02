@@ -50,9 +50,24 @@ npm run build
 ## Code style
 
 - Rust: `cargo fmt`, and no new `clippy` warnings; the contract is `no_std`.
-- JavaScript: match the surrounding style; the frontend has no formatter configured, so keep diffs
-  minimal.
+- JavaScript: `npm run format` (Prettier) and `npm run lint` in `frontend/`.
 - Commit messages: `type: summary` (`fix:`, `feat:`, `docs:`, `test:`, `chore:`).
+
+## Claiming an issue
+
+You do not need permission to start. Comment on the issue saying you are taking it, and open the pull
+request when it is ready. If you stop working on it, say so in the same issue so someone else can pick
+it up. Issues labelled `good first issue` are sized for a first contribution.
+
+Complexity labels map to the points this repo uses for contributor rewards: `complexity: trivial`
+(100), `complexity: medium` (150), `complexity: high` (200).
+
+## Review and credit
+
+Pull requests are squash-merged into `main`, so the squashed commit keeps you as its author and the
+contribution is counted on your GitHub profile. Expect a review within a few days; a CI failure needs
+fixing before merge. If your first pull request sits at "action required", that is GitHub holding a
+workflow run for maintainer approval — it will be approved, not ignored.
 
 ## Labels
 
