@@ -80,7 +80,7 @@ export function normalizeGame(raw) {
     playerGuess: Number(raw.player_guess),
     playerCommit: toHex(raw.player_commit),
     houseCommit: toHex(raw.house_commit),
-    status: statusName(Number(raw.status)),
+    status: statusName(raw.status),
     roll: Number(raw.roll) || 0,
     payout: Number(raw.payout),
     createdAt: Number(raw.created_at),
@@ -94,16 +94,26 @@ const STATUSES = [
   "Refunded",
 ];
 
-const statusName = (value) => STATUSES[value] ?? `Unknown(${value})`;
+// Soroban decodes unit enums as ["Settled"], older decoders returned an index.
+export const statusName = (value) => {
+  if (Array.isArray(value)) return value[0] ?? "Unknown";
+  if (typeof value === "string") return value;
+  return STATUSES[Number(value)] ?? `Unknown(${value})`;
+};
 
 export function toHex(value) {
   if (!value) return "";
+  if (typeof value === "string") {
+    return Array.from(new TextEncoder().encode(value))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+  }
   const bytes =
     value instanceof Uint8Array
       ? value
-      : typeof value === "string"
-        ? Buffer.from(value, "utf8")
-        : Uint8Array.from(value);
+      : Array.isArray(value)
+        ? Uint8Array.from(value)
+        : Uint8Array.from(Object.values(value));
   return Array.from(bytes)
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");

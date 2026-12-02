@@ -37,7 +37,7 @@ const commitFor = (index) => sha256(secretFor(index));
 const u64 = (value) => nativeToScVal(BigInt(value), { type: "u64" });
 const bytes32 = (bytes) => xdr.ScVal.scvBytes(bytes);
 
-async function simulate(func, params) {
+async function simulate(func, params = []) {
   const tx = new TransactionBuilder(
     new Account("GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF", "0"),
     { fee: BASE_FEE, networkPassphrase: PASSPHRASE },
@@ -51,9 +51,20 @@ async function simulate(func, params) {
   return retval ? scValToNative(retval) : undefined;
 }
 
-const toHex = (value) => (value ? Buffer.from(value).toString("hex") : null);
+const STATUSES = ["WaitingForPlayerReveal", "WaitingForHouseReveal", "Settled", "Refunded"];
 
-async function submit(keypair, func, params) {
+const toHex = (value) => {
+  if (!value) return null;
+  const bytes =
+    value instanceof Uint8Array
+      ? value
+      : Array.isArray(value)
+        ? Uint8Array.from(value)
+        : Uint8Array.from(Object.values(value));
+  return Buffer.from(bytes).toString("hex");
+};
+
+async function submit(keypair, func, params = []) {
   const account = await server.getAccount(keypair.publicKey());
   const tx = new TransactionBuilder(account, {
     fee: BASE_FEE,
@@ -100,7 +111,8 @@ async function main() {
   for (let id = 1; id <= count; id += 1) {
     const game = await simulate("get_game", [u64(id)]);
     if (!game) continue;
-    if (Number(game.status) !== WAITING_FOR_HOUSE) continue;
+    const status = Array.isArray(game.status) ? game.status[0] : STATUSES[Number(game.status)];
+    if (status !== STATUSES[WAITING_FOR_HOUSE]) continue;
     const entry = secrets.get(toHex(game.house_commit));
     if (!entry) {
       console.warn(`game ${id} uses an unknown house commitment; skipping`);

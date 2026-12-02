@@ -13,11 +13,21 @@ const {
 const DUMMY_SOURCE = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
 const STATUSES = ["WaitingForPlayerReveal", "WaitingForHouseReveal", "Settled", "Refunded"];
 
-const statusName = (value) => STATUSES[Number(value)] ?? `Unknown(${value})`;
+// Soroban decodes unit enums as ["Settled"], older decoders returned an index.
+const statusName = (value) => {
+  if (Array.isArray(value)) return value[0] ?? "Unknown";
+  if (typeof value === "string") return value;
+  return STATUSES[Number(value)] ?? `Unknown(${value})`;
+};
 
 const toHex = (value) => {
   if (!value) return null;
-  const bytes = value instanceof Uint8Array ? value : Uint8Array.from(value);
+  const bytes =
+    value instanceof Uint8Array
+      ? value
+      : Array.isArray(value)
+        ? Uint8Array.from(value)
+        : Uint8Array.from(Object.values(value));
   return Buffer.from(bytes).toString("hex");
 };
 
