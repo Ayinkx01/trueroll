@@ -1,11 +1,7 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Wallet, CheckCircle2, AlertTriangle } from "lucide-react";
 import { motion } from "framer-motion";
-import {
-  getPublicKey,
-  isConnected,
-  requestAccess,
-} from "@stellar/freighter-api";
+import { getPublicKey, isConnected, requestAccess } from "@stellar/freighter-api";
 
 const shorten = (address) =>
   address ? `${address.slice(0, 4)}…${address.slice(-4)}` : "";
@@ -28,8 +24,7 @@ const WalletButton = ({ address, onConnect }) => {
     setError("");
     try {
       const access = await requestAccess();
-      const key =
-        typeof access === "string" ? access : await getPublicKey();
+      const key = typeof access === "string" ? access : await getPublicKey();
       if (!key) throw new Error("Freighter did not return an address.");
       onConnect(key);
     } catch (e) {
@@ -77,7 +72,10 @@ const WalletButton = ({ address, onConnect }) => {
         )}
       </motion.button>
       {error && (
-        <p role="alert" className="text-[10px] font-bold text-rose-400 max-w-[220px] text-right">
+        <p
+          role="alert"
+          className="text-[10px] font-bold text-rose-400 max-w-[220px] text-right"
+        >
           {error}
         </p>
       )}

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Dices,
@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { signTransaction } from "@stellar/freighter-api";
 import WalletButton from "./components/WalletButton";
+import { describeGame, validateBetAmount } from "./lib/bet";
 import {
   CONTRACT_ID,
   commitHash,
@@ -53,7 +54,6 @@ const App = () => {
   const [error, setError] = useState("");
   const [game, setGame] = useState(null);
   const [houseCommit, setHouseCommit] = useState(null);
-  const [games, setGames] = useState([]);
   const [settled, setSettled] = useState([]);
   const pollRef = useRef(null);
 
@@ -76,16 +76,11 @@ const App = () => {
     let active = true;
     const ids = readHistory();
     if (ids.length === 0) {
-      setSettled([]);
       return () => {
         active = false;
       };
     }
-    Promise.all(
-      ids.map((id) =>
-        getGame(id).catch(() => null),
-      ),
-    )
+    Promise.all(ids.map((id) => getGame(id).catch(() => null)))
       .then((loaded) => {
         if (active) setSettled(loaded.filter(Boolean));
       })
@@ -119,8 +114,9 @@ const App = () => {
 
   const handleRoll = async () => {
     if (!guess || !address || isRolling) return;
-    if (!(betAmount >= 0.1 && betAmount <= 1000)) {
-      setError("Bets must be between 0.1 and 1,000 XLM.");
+    const bet = validateBetAmount(betAmount);
+    if (!bet.ok) {
+      setError(bet.error);
       return;
     }
     setError("");
@@ -150,9 +146,7 @@ const App = () => {
       const next = await refreshGame(gameId);
       setGame(next);
       setPhase(
-        next?.status === "Settled" || next?.status === "Refunded"
-          ? "idle"
-          : "waiting",
+        next?.status === "Settled" || next?.status === "Refunded" ? "idle" : "waiting",
       );
     } catch (e) {
       setPhase("idle");
@@ -166,7 +160,9 @@ const App = () => {
     try {
       await refund({ address, gameId: game.id, signTransaction });
       const next = await refreshGame(game.id);
-      setSettled((prev) => [next, ...prev.filter((item) => item.id !== next.id)].slice(0, 5));
+      setSettled((prev) =>
+        [next, ...prev.filter((item) => item.id !== next.id)].slice(0, 5),
+      );
       setPhase("idle");
     } catch (e) {
       setError(e?.message || "The refund was rejected.");
@@ -369,9 +365,8 @@ const App = () => {
                 className="text-center mb-8"
               >
                 <p className="text-secondary text-sm font-medium">
-                  You selected{" "}
-                  <span className="text-white font-bold">{guess}</span> • Ready
-                  to play!
+                  You selected <span className="text-white font-bold">{guess}</span> •
+                  Ready to play!
                 </p>
               </motion.div>
             )}
@@ -456,26 +451,26 @@ const App = () => {
                 ) : (
                   "CONNECT WALLET TO PLAY"
                 )}
-                {!isRolling && canPlay && (
-                  <ArrowRight className="w-5 h-5" />
-                )}
+                {!isRolling && canPlay && <ArrowRight className="w-5 h-5" />}
               </button>
 
               {error && (
-                <p
-                  role="alert"
-                  className="text-center text-xs font-bold text-rose-400"
-                >
+                <p role="alert" className="text-center text-xs font-bold text-rose-400">
                   {error}
                 </p>
               )}
 
+              {/* Screen readers hear the result; the dice card is visual only. */}
+              <p className="sr-only" role="status" aria-live="polite">
+                {describeGame(game)}
+              </p>
+
               {waitingForHouse && (
                 <div className="text-center space-y-2">
                   <p className="text-[10px] text-muted font-medium">
-                    Your secret is on chain and the house secret was committed
-                    before you bet. The house bot settles games on a schedule;
-                    you can reclaim the bet after 24 hours.
+                    Your secret is on chain and the house secret was committed before you
+                    bet. The house bot settles games on a schedule; you can reclaim the
+                    bet after 24 hours.
                   </p>
                   <button
                     type="button"
@@ -493,8 +488,7 @@ const App = () => {
                   animate={{ opacity: 1 }}
                   className="text-center text-[10px] text-muted font-medium"
                 >
-                  Commit-reveal on Soroban • Escrow held by the contract •
-                  Payout 5x
+                  Commit-reveal on Soroban • Escrow held by the contract • Payout 5x
                 </motion.div>
               )}
             </div>
@@ -524,9 +518,8 @@ const App = () => {
               <span className="text-sm font-bold text-muted">XLM</span>
             </div>
             <p className="text-[10px] text-muted font-medium mt-2">
-              {stats.wins} win{stats.wins === 1 ? "" : "s"} from{" "}
-              {settled.length} settled game{settled.length === 1 ? "" : "s"} in
-              this browser
+              {stats.wins} win{stats.wins === 1 ? "" : "s"} from {settled.length} settled
+              game{settled.length === 1 ? "" : "s"} in this browser
             </p>
           </motion.div>
 
@@ -540,9 +533,7 @@ const App = () => {
             <div className="flex items-center justify-between mb-8">
               <div className="flex items-center gap-3">
                 <History className="w-5 h-5 text-primary" />
-                <h3 className="text-lg font-black tracking-tighter">
-                  ROLL FEED
-                </h3>
+                <h3 className="text-lg font-black tracking-tighter">ROLL FEED</h3>
               </div>
               <div className="flex items-center gap-2">
                 <div className="w-1.5 h-1.5 rounded-full bg-secondary animate-pulse" />

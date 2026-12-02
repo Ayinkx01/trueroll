@@ -107,7 +107,7 @@ Amounts are in stroops (1 XLM = 10,000,000 stroops). Bets are between 0.1 and 1,
 
 ```bash
 cd contract && cargo fmt --all -- --check && cargo clippy --all-targets --all-features -- -D warnings && cargo test
-cd frontend && npm ci && npm run build
+cd frontend && npm ci && npm run lint && npm run format:check && npm test && npm run build
 cd backend  && npm ci && npm test
 ```
 

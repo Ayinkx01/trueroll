@@ -19,8 +19,7 @@ export const CONTRACT_ID = import.meta.env.VITE_CONTRACT_ID || "";
 export const STROOPS_PER_XLM = 10_000_000;
 
 // A well-formed but unusable source account: read-only simulation never signs.
-const DUMMY_SOURCE =
-  "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
+const DUMMY_SOURCE = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
 
 export const server = new rpc.Server(RPC_URL, {
   allowHttp: RPC_URL.startsWith("http://"),
@@ -38,7 +37,7 @@ const contractId = () => {
 const u32 = (value) => nativeToScVal(value, { type: "u32" });
 const u64 = (value) => nativeToScVal(BigInt(value), { type: "u64" });
 const i128 = (value) => nativeToScVal(BigInt(value), { type: "i128" });
-const bytes32 = (bytes) => xdr.ScVal.scvBytes(Buffer.from(bytes));
+const bytes32 = (bytes) => xdr.ScVal.scvBytes(Uint8Array.from(bytes));
 
 /** Run a read-only contract function through simulation. */
 export async function readValue(func, params = []) {
@@ -182,12 +181,7 @@ function decodeScVal(value) {
   return typeof value === "string" ? xdr.ScVal.fromXDR(value, "base64") : value;
 }
 
-export async function revealPlayer({
-  address,
-  gameId,
-  secret,
-  signTransaction,
-}) {
+export async function revealPlayer({ address, gameId, secret, signTransaction }) {
   return submit(
     "reveal_player",
     [addressValue(address), u64(gameId), bytes32(secret)],
@@ -197,12 +191,7 @@ export async function revealPlayer({
 }
 
 export async function refund({ address, gameId, signTransaction }) {
-  return submit(
-    "refund",
-    [addressValue(address), u64(gameId)],
-    address,
-    signTransaction,
-  );
+  return submit("refund", [addressValue(address), u64(gameId)], address, signTransaction);
 }
 
 export function addressValue(address) {
