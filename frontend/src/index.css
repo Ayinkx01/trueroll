@@ -254,6 +254,7 @@ h3 {
   .dice-grid {
     gap: 8px;
     max-width: 240px;
+    padding-block: 8px;
   }
 
   .dice-option {
@@ -261,6 +262,14 @@ h3 {
     height: 44px;
     font-size: 1.1rem;
     border-radius: 12px;
+  }
+
+  .dice-option:hover {
+    transform: translateY(-2px) scale(1.03);
+  }
+
+  .dice-option.selected {
+    transform: translateY(-2px) scale(1.04);
   }
 
   .cta-button {

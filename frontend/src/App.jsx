@@ -210,20 +210,20 @@ const App = () => {
       <div className="aurora bottom-[-20%] right-[-10%] opacity-20" />
 
       {/* Modern Top Nav */}
-      <nav className="w-full max-w-7xl mx-auto px-6 py-8 flex justify-between items-center relative z-20">
+      <nav className="w-full max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 flex justify-between items-center gap-3 relative z-20">
         <motion.div
           initial={{ opacity: 0, x: -20 }}
           animate={{ opacity: 1, x: 0 }}
-          className="flex items-center gap-4"
+          className="flex items-center gap-2 sm:gap-4 min-w-0"
         >
-          <div className="w-12 h-12 bg-white rounded-2xl flex items-center justify-center shadow-[0_0_30px_rgba(255,255,255,0.2)]">
-            <Dices className="text-black w-7 h-7" />
+          <div className="w-10 h-10 sm:w-12 sm:h-12 shrink-0 bg-white rounded-2xl flex items-center justify-center shadow-[0_0_30px_rgba(255,255,255,0.2)]">
+            <Dices className="text-black w-6 h-6 sm:w-7 sm:h-7" />
           </div>
-          <div>
-            <h1 className="text-2xl font-black tracking-tighter leading-none">
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-black tracking-tighter leading-none">
               TRUEROLL
             </h1>
-            <span className="text-[10px] text-secondary font-black uppercase tracking-[0.3em]">
+            <span className="hidden sm:block text-[10px] text-secondary font-black uppercase tracking-[0.3em]">
               Stellar Testnet
             </span>
           </div>
@@ -232,7 +232,7 @@ const App = () => {
         <motion.div
           initial={{ opacity: 0, x: 20 }}
           animate={{ opacity: 1, x: 0 }}
-          className="flex items-center gap-6"
+          className="flex items-center gap-3 sm:gap-6 shrink-0"
         >
           <a
             href={`${EXPLORER}${CONTRACT_ID}`}
@@ -613,8 +613,8 @@ const App = () => {
         </div>
       </main>
 
-      <footer className="w-full max-w-7xl mx-auto px-6 py-12 flex justify-between items-center opacity-20 hover:opacity-50 transition-opacity">
-        <div className="flex items-center gap-8 text-[10px] font-black uppercase tracking-[0.2em]">
+      <footer className="w-full max-w-7xl mx-auto px-4 sm:px-6 py-12 flex flex-col md:flex-row flex-wrap justify-between items-start md:items-center gap-4 md:gap-6 opacity-20 hover:opacity-50 transition-opacity">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-start sm:items-center gap-3 sm:gap-4 md:gap-8 text-[10px] font-black uppercase tracking-[0.2em]">
           <span>Soroban Engine</span>
           <span>Verified Contract</span>
           <span>Open Protocol</span>
