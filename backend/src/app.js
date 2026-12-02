@@ -5,11 +5,16 @@ function createApp({ contract } = {}) {
   const service = contract || new (require("./services/contract"))();
   const app = express();
 
-  app.use(
-    cors({
-      origin: process.env.CORS_ORIGIN || "*",
-    }),
-  );
+  // Read-only public API, so a fixed origin list beats a wildcard.
+  const allowedOrigins = (
+    process.env.CORS_ORIGIN ||
+    "https://stellar-soroban.github.io,http://localhost:5173"
+  )
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+  app.use(cors({ origin: allowedOrigins }));
   app.use(express.json());
 
   app.get("/health", (_req, res) => {

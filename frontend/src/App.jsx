@@ -23,12 +23,10 @@ import {
   randomSecret,
   refund,
   revealPlayer,
-  toHex,
   toStroops,
 } from "./lib/contract";
 
 const HISTORY_KEY = "trueroll:games";
-const SECRET_PREFIX = "trueroll:secret:";
 const EXPLORER = "https://stellar.expert/explorer/testnet/contract/";
 
 const readHistory = () => {
@@ -37,10 +35,6 @@ const readHistory = () => {
   } catch {
     return [];
   }
-};
-
-const saveSecret = (gameId, secret) => {
-  localStorage.setItem(SECRET_PREFIX + gameId, toHex(secret));
 };
 
 const shortAddress = (address) =>
@@ -135,7 +129,8 @@ const App = () => {
       });
       if (!gameId) throw new Error("The contract did not return a game id.");
 
-      saveSecret(gameId, secret);
+      // The secret stays in memory only: it is spent by the reveal below, and
+      // writing it to storage would leave the preimage readable on disk.
       localStorage.setItem(
         HISTORY_KEY,
         JSON.stringify([gameId, ...readHistory()].slice(0, 5)),
