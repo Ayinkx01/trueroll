@@ -29,7 +29,7 @@ list the work in order.
 
 | Layer | Technology |
 | --- | --- |
-| Contract | Rust, Soroban SDK 25, built for `wasm32-unknown-unknown` |
+| Contract | Rust, Soroban SDK 25, built for `wasm32v1-none` (Rust 1.84+) |
 | Backend | Node.js 20, Express 4, `pg`, `@stellar/stellar-sdk` |
 | Frontend | React 18, Vite 5, Tailwind CSS 3, Freighter |
 | CI | GitHub Actions: contract format/clippy/tests/wasm build, frontend build, backend tests, gitleaks |
@@ -48,9 +48,9 @@ scripts/     Testnet history helpers
 ```bash
 # contract
 cd contract
-rustup target add wasm32-unknown-unknown
+rustup target add wasm32v1-none
 cargo test
-cargo build --target wasm32-unknown-unknown --release
+cargo build --target wasm32v1-none --release
 
 # backend
 cd backend
